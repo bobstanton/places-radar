@@ -30,7 +30,7 @@ protected getStyleUrl(style: string): string | undefined {
     return style;
   }
 
-  protected getSupportedStyles(): string[] {
+  protected override getSupportedStyles(): string[] {
     return RADAR_STYLES;
   }
 
@@ -61,7 +61,7 @@ protected getStyleUrl(style: string): string | undefined {
   }
 
   private ensureSdkInitialized(): void {
-    const key = this.extensionSettings.apiKey ?? '';
+    const key = this.extensionSettings.apiKey;
 
     if (RadarMapBlockProcessor.sdkInitializedWithKey === key) return;
     Radar.registerPlugin(createMapsPlugin());

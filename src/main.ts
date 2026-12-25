@@ -1,7 +1,7 @@
 import { App, Plugin } from "obsidian";
 import { IPlaceExtensionSettings, IPlacesExtensionHostSettings } from "places-shared/settings";
 import { IPlacePluginExtension, IPlacePluginExtensionExports, registerPlaceExtensionLifecycle, settingsOnlyExports, PLACES_EXTENSION_API_VERSION, type ExtensionSettingsGroup } from "places-shared/obsidian/services";
-import { Utilities, configureRequestLogging } from "places-shared/utils";
+import { configureRequestLogging } from "places-shared/utils";
 import { apiKeySettingItem, countrySettingItem, settingsPageStatus, styleDropdownItem } from "places-shared/obsidian/ui";
 import RadarApiService from "./RadarApiService";
 import { RadarRouteOverlayService } from "./RadarRouteOverlayService";
@@ -10,20 +10,22 @@ import { RADAR_STYLES as RADAR_STYLE_CATALOG } from "places-radar/core";
 import { buildImageAlignment } from "places-shared/obsidian/maplibre";
 import { PROVIDER_ICON } from "./provider-icon";
 import "@radarlabs/plugin-maps/dist/radar-maps.css";
+import "places-shared/error-styles.css";
 import "places-shared/maplibre-styles.css";
 
 const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
+  country: "us",
   defaultStyle: "radar-default-v1"
 };
 
 export default class RadarPlacePluginExtension extends Plugin implements IPlacePluginExtension {
-  onload() {
-    registerPlaceExtensionLifecycle(this);
+  readonly settingsDefaults = DEFAULT_SETTINGS;
+  override onload() {
+    registerPlaceExtensionLifecycle(this, PROVIDER_ICON);
   }
   
   getPlaceExports(app: App, extensionSettings: IPlaceExtensionSettings, mainSettings: IPlacesExtensionHostSettings): IPlacePluginExtensionExports {
     configureRequestLogging(mainSettings.developerMode);
-    Utilities.applyDefaults(extensionSettings, DEFAULT_SETTINGS);
 
     if (!extensionSettings.apiKey) {
       return settingsOnlyExports(this.settingsGroup(extensionSettings));
@@ -57,6 +59,7 @@ export default class RadarPlacePluginExtension extends Plugin implements IPlaceP
             icon: PROVIDER_ICON
           },
           routeOverlay: routeOverlayService,
+          snap: routeOverlayService,
           imageAlignment
         }
       ],
@@ -68,12 +71,11 @@ export default class RadarPlacePluginExtension extends Plugin implements IPlaceP
     return {
       heading: "Radar",
       ...settingsPageStatus(() => Boolean(settings.apiKey?.trim())),
-      reloadOn: ["apiKey", "defaultStyle"],
+      reloadOn: ["apiKey", "defaultStyle", "country"],
       items: [
-        apiKeySettingItem("Radar", "API key for Radar"),
-        countrySettingItem("Country to limit searches to (optional)"),
+        apiKeySettingItem("Radar"),
+        countrySettingItem(),
         styleDropdownItem({
-          desc: "Default map style for Radar maps. Blocks can also use a custom Maps Studio style id via style:",
           styles: RADAR_STYLE_CATALOG.map(({ value, settingsName }) => ({ value, name: settingsName })),
           fallbackStyle: "radar-default-v1"
         }),

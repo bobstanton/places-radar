@@ -3,7 +3,7 @@ import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { IPlacesService, lookupPlaceWithNearOrInQuery } from "places-shared/services";
-import { logger } from "places-shared/utils";
+import { logger, parseCountryCodes } from "places-shared/utils";
 
 export default class RadarService implements IPlacesService {
   extensionSettings: IPlaceExtensionSettings;
@@ -27,7 +27,6 @@ export default class RadarService implements IPlacesService {
 
         return { proximity: { latitude, longitude } };
       },
-      combineFallbackQuery: (poi: string, location: string) => `${poi} ${location}`,
       supportsStrictIn: false
     });
   }
@@ -39,10 +38,11 @@ export default class RadarService implements IPlacesService {
     return Promise.resolve([]);
   }
 
-  private async executeSearch(searchQuery: string, near?: { latitude: number; longitude: number }): Promise<Place[]> {
+  private async executeSearch(searchQuery: string, near?: Coordinate): Promise<Place[]> {
+    const countryCode = parseCountryCodes(this.extensionSettings.country, 'lower').join(',');
     const options = {
       query: searchQuery,
-      countryCode: this.extensionSettings.country ?? "us",
+      ...(countryCode ? { countryCode } : {}),
       layers: ["fine"] as RadarGeocodeLayer[],
       limit: 15,
       ...(near ? { near } : {})
