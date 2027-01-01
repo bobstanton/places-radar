@@ -45,9 +45,9 @@ protected getStyleUrl(style: string): string | undefined {
   protected override constructMap(options: ConstructorParameters<MapGlRuntime['Map']>[0]): InstanceType<MapGlRuntime['Map']> {
     this.ensureSdkInitialized();
     const map = Radar.ui.map({
-      ...(options as unknown as Parameters<typeof Radar.ui.map>[0]),
+      ...options,
       showZoomControls: false,
-    }) as unknown as InstanceType<MapGlRuntime['Map']>;
+    });
 
     if (options.transformRequest) map.setTransformRequest(options.transformRequest);
 

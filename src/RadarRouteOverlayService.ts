@@ -1,7 +1,11 @@
+import { executeRateLimited, ProviderRateLimitTracker } from "places-shared/services";
+import { travelMatrixOverlay } from "places-shared/services";
 import { shape, arrayOf, optional, isFiniteNumber } from "places-shared/utils";
 import type * as GeoJSON from "geojson";
 import { type IPlaceExtensionSettings } from "places-shared/settings";
 import { type ISnapService, type SnapRequest, type SnapResult, toSnappedPoint, toMatchedGeometry, shouldSendTimestamps, responseJson, isRouteLine, type RouteLegMetricInput, type DirectionsOverlayRequest, type IsochroneOverlayRequest, type RouteOverlayCapabilities, type RouteOverlayService, type RouteHttpClient, loggedRouteHttpClient, formatProviderApiError, appendDirectionsRouteFeatures, buildDirectionsRouteFeature, assertProviderApiKey, buildRouteLegMetrics, describeProviderThrownError, formatRouteWaypointName, mapTravelMode } from "places-shared/services";
+
+const limits = new ProviderRateLimitTracker(0, "radar");
 
 type RadarMode = "car" | "foot" | "bike";
 
@@ -27,7 +31,11 @@ const match = shape({
 });
 
 export class RadarRouteOverlayService implements RouteOverlayService, ISnapService {
-  constructor(private extensionSettings: IPlaceExtensionSettings, private http: RouteHttpClient = loggedRouteHttpClient) {}
+  constructor(private extensionSettings: IPlaceExtensionSettings, http: RouteHttpClient = loggedRouteHttpClient) {
+    this.http = request => executeRateLimited(limits, new URL(request.url).pathname.split("/").pop() ?? "route", () => http(request));
+  }
+
+  private readonly http: RouteHttpClient;
 
   getProviderName(): string {
     return "radar";
@@ -36,7 +44,7 @@ export class RadarRouteOverlayService implements RouteOverlayService, ISnapServi
   getCapabilities(): RouteOverlayCapabilities {
     return {
       supportsIsochrones: false,
-      routeOptimization: true,
+      matrix: true, routeOptimization: true,
       distanceIsochrones: false,
       polygonIsochrones: false,
     };
@@ -71,7 +79,14 @@ export class RadarRouteOverlayService implements RouteOverlayService, ISnapServi
 
   async getDirectionsOverlay(request: DirectionsOverlayRequest): Promise<GeoJSON.FeatureCollection> {
     assertProviderApiKey(this.extensionSettings.apiKey, "Radar");
-
+    if (request.matrix) return travelMatrixOverlay(request, async points => {
+      const [origins, ...targets] = points.map(point => `${point.latitude},${point.longitude}`);
+      const params = new URLSearchParams({ origins, destinations: targets.join("|"), mode: mapTravelMode(request.mode, RADAR_MODES), units: "metric" });
+      const response = await this.http({ url: `https://api.radar.io/v1/route/matrix?${params.toString()}`, headers: { Authorization: this.extensionSettings.apiKey } });
+      if (response.status >= 400) throw new Error(formatProviderApiError({ provider: "Radar", operation: "matrix", status: response.status, json: response.json, text: response.text }));
+      const row = responseJson(response, shape({ matrix: arrayOf(arrayOf(shape({ duration: metric, distance: metric }))) })).matrix[0];
+      return { durations: [row.map(cell => cell.duration?.value !== undefined ? cell.duration.value * 60 : null)], distances: [row.map(cell => cell.distance?.value ?? null)] };
+    });
     if (request.optimize && request.routes.some(route => route.length > 10)) {
       throw new Error('Radar optimizes up to 10 stops.');
     }

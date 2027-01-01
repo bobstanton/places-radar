@@ -1,3 +1,4 @@
+import { rasterTilePreset } from "places-shared/overlay";
 import { App, Plugin } from "obsidian";
 import { IPlaceExtensionSettings, IPlacesExtensionHostSettings } from "places-shared/settings";
 import { IPlacePluginExtension, IPlacePluginExtensionExports, registerPlaceExtensionLifecycle, settingsOnlyExports, PLACES_EXTENSION_API_VERSION, type ExtensionSettingsGroup } from "places-shared/obsidian/services";
@@ -10,8 +11,6 @@ import { RADAR_STYLES as RADAR_STYLE_CATALOG } from "places-radar/core";
 import { buildImageAlignment } from "places-shared/obsidian/maplibre";
 import { PROVIDER_ICON } from "./provider-icon";
 import "@radarlabs/plugin-maps/dist/radar-maps.css";
-import "places-shared/error-styles.css";
-import "places-shared/maplibre-styles.css";
 
 const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
   country: "us",
@@ -43,6 +42,11 @@ export default class RadarPlacePluginExtension extends Plugin implements IPlaceP
 
     return {
       apiVersion: PLACES_EXTENSION_API_VERSION,
+      overlayPresets: [rasterTilePreset({
+        id: 'imagery-radar', provider: 'radar', description: 'Satellite imagery',
+        url: () => 'https://api.radar.io/maps/satellite/v1/{z}/{x}/{y}?publishableKey=' + encodeURIComponent(extensionSettings.apiKey),
+        tileSize: 256, attribution: '© <a href="https://radar.com/">Radar</a>', bypassCache: true,
+      })],
       providers: [
         {
           name: "radar",

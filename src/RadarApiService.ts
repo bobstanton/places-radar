@@ -3,7 +3,7 @@ import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { IPlacesService, lookupPlaceWithNearOrInQuery } from "places-shared/services";
-import { logger, parseCountryCodes } from "places-shared/utils";
+import { parseCountryCodes } from "places-shared/utils";
 
 export default class RadarService implements IPlacesService {
   extensionSettings: IPlaceExtensionSettings;
@@ -31,11 +31,10 @@ export default class RadarService implements IPlacesService {
     });
   }
 
-  // Radar's autocomplete API has no bounding box filtering; this returns an empty array rather than out-of-bounds results.
-  public lookupPlaceInBounds(_query: string, _bounds: PlacesBoundingBox): Promise<Place[]> {
-    logger.scope('Places').debug('[Radar] lookupPlaceInBounds: API does not support bbox, returning empty results');
-
-    return Promise.resolve([]);
+  public async lookupPlaceInBounds(query: string, bounds: PlacesBoundingBox): Promise<Place[]> {
+    const [longitude, latitude] = bounds.getLngLatCenter();
+    const places = await this.executeSearch(query, { latitude, longitude });
+    return places.filter(p => bounds.containsCoordinate(p));
   }
 
   private async executeSearch(searchQuery: string, near?: Coordinate): Promise<Place[]> {
